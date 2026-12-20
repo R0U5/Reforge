@@ -75,19 +75,22 @@ function Install-Python {
 
 function Test-Torch {
     if (-not (Test-Path -LiteralPath $VenvPython)) { return $false }
-    # Probe imports are expected to fail on a fresh venv. With
-    # $ErrorActionPreference = 'Stop', native stderr becomes a terminating
-    # error in PowerShell 5.1, so keep the probe quiet.
-    $ErrorActionPreference = 'SilentlyContinue'
-    try { & $VenvPython -c "import torch" 2>$null | Out-Null } catch { return $false }
-    return ($LASTEXITCODE -eq 0)
+    try {
+        & $VenvPython -c "import torch" 2>$null
+        return ($LASTEXITCODE -eq 0)
+    } catch {
+        return $false
+    }
 }
 
 function Test-Base {
     if (-not (Test-Path -LiteralPath $VenvPython)) { return $false }
-    $ErrorActionPreference = 'SilentlyContinue'
-    try { & $VenvPython -c "import torch, transformers, peft, trl, datasets" 2>$null | Out-Null } catch { return $false }
-    return ($LASTEXITCODE -eq 0)
+    try {
+        & $VenvPython -c "import torch, transformers, peft, trl, datasets" 2>$null
+        return ($LASTEXITCODE -eq 0)
+    } catch {
+        return $false
+    }
 }
 
 function Prepare-Environment {
@@ -144,14 +147,12 @@ try {
     Write-Log "Root: $Root"
     Prepare-Environment
     Write-Log 'Verifying base dependencies...'
-    # torch prints a harmless warning to stderr on Windows; with
-    # $ErrorActionPreference = 'Stop' that would terminate the script. Judge
-    # by exit code only.
-    $ErrorActionPreference = 'Continue'
-    & $VenvPython -c "import torch, transformers, peft, trl, datasets" 2>$null | Out-Null
-    $importExit = $LASTEXITCODE
-    $ErrorActionPreference = 'Stop'
-    if ($importExit -ne 0) { Fail 'base dependency import check failed.' }
+    try {
+        & $VenvPython -c "import torch, transformers, peft, trl, datasets" 2>$null
+        if ($LASTEXITCODE -ne 0) { Fail 'base dependency import check failed.' }
+    } catch {
+        Fail 'base dependency import check failed.'
+    }
 
     if ($ScriptArgs -contains '--version') {
         $version = & $VenvPython -c "import importlib.metadata; print(importlib.metadata.version('reforge'))"
