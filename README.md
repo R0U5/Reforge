@@ -12,6 +12,16 @@ Launch with `reforge webui` and open http://127.0.0.1:7861 — a zero-dependency
 
 *Setup with a live command preview · phase pills and a truthful "ETA unknown yet" state while the dataset loads · live loss curve with the EMA early-stopping overlay, signal/noise analysis, and human-readable feedback. All screenshots use synthetic demo data.*
 
+## Windows installer
+
+Build the per-user installer with Inno Setup 6:
+
+```powershell
+./packaging/build.ps1
+```
+
+This produces `dist/Reforge-Setup-1.2.0.exe`. It installs under `%LOCALAPPDATA%\Programs\Reforge` with no UAC prompt, uses `packaging/bootstrap.cmd` to create an isolated `.venv` and install torch/transformers/peft/TRL on first run, creates Start Menu plus optional desktop shortcuts, and uninstalls cleanly while preserving `%APPDATA%`. See `./packaging/README.packaging.md` for GPU/CPU behavior, checksums, logs, and the build/validate gates.
+
 ## Project Structure
 
 ```

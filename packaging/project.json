@@ -1,0 +1,35 @@
+{
+  "appName": "Reforge",
+  "version": "1.2.0",
+  "stack": "python-ml-gpu",
+  "entry": "src/reforge/__main__.py",
+  "entryCommand": "bootstrap.cmd",
+  "icon": "packaging/assets/icon-source.png",
+  "accent": "#F97316",
+  "needsGpu": true,
+  "needsNetwork": true,
+  "publisher": "Reforge",
+  "supportUrl": "https://github.com/R0U5/Reforge",
+  "updatesUrl": "https://github.com/R0U5/Reforge/releases",
+  "signing": {
+    "enabled": false,
+    "thumbprint": "",
+    "signTool": "signtool"
+  },
+  "launcher": {
+    "target": "bootstrap.cmd",
+    "mutex": "Reforge-SingleInstance",
+    "newConsole": true,
+    "waitForExit": true,
+    "selftestArg": "--version"
+  },
+  "bootstrap": {
+    "embeddedUrl": "",
+    "embeddedSha256": ""
+  },
+  "inno": {
+    "appId": "7ed28904-4c4a-49d6-b457-405be3fc9446",
+    "outputDir": "dist",
+    "installDir": "{localappdata}\\Programs\\Reforge"
+  }
+}

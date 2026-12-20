@@ -1,0 +1,72 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+
+      - name: Validate tag and version
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ($tag -notmatch '^v(\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?)$') {
+            throw "Tag must look like v1.2.3; got $tag"
+          }
+          $version = $matches[1]
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $project = Get-Content .\packaging\project.json -Raw | ConvertFrom-Json
+          if ($project.version -ne $version) {
+            throw "project.json version ($($project.version)) does not match tag ($version)"
+          }
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            winget install --id JRSoftware.InnoSetup --accept-source-agreements --accept-package-agreements -y
+            $env:Path = "$env:LOCALAPPDATA\Programs\Inno Setup 6;$env:Path"
+          }
+
+      - name: Build installer
+        run: .\packaging\build.ps1 -RepoRoot ${{ github.workspace }} -RunBootstrap
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.4.0
+        with:
+          name: installer
+          path: |
+            dist/*Setup*.exe
+            dist/SHA256SUMS.txt
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: installer
+          path: dist
+
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ github.ref_name }}" \
+            dist/*Setup*.exe dist/SHA256SUMS.txt \
+            --title "${{ github.ref_name }}" \
+            --notes "Automated release for ${{ github.ref_name }}" \
+            --verify-tag
