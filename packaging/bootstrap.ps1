@@ -75,22 +75,35 @@ function Install-Python {
 
 function Test-Torch {
     if (-not (Test-Path -LiteralPath $VenvPython)) { return $false }
+    # PS 5.1 wraps native stderr in ErrorRecords even with 2>$null, and
+    # $ErrorActionPreference = 'Stop' turns them into terminating errors.
+    # Probes are expected to fail on a fresh venv, so relax it locally.
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'SilentlyContinue'
     try {
-        & $VenvPython -c "import torch" 2>$null
-        return ($LASTEXITCODE -eq 0)
+        & $VenvPython -c "import torch" 2>$null | Out-Null
+        $ok = ($LASTEXITCODE -eq 0)
     } catch {
-        return $false
+        $ok = $false
+    } finally {
+        $ErrorActionPreference = $prev
     }
+    return $ok
 }
 
 function Test-Base {
     if (-not (Test-Path -LiteralPath $VenvPython)) { return $false }
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'SilentlyContinue'
     try {
-        & $VenvPython -c "import torch, transformers, peft, trl, datasets" 2>$null
-        return ($LASTEXITCODE -eq 0)
+        & $VenvPython -c "import torch, transformers, peft, trl, datasets" 2>$null | Out-Null
+        $ok = ($LASTEXITCODE -eq 0)
     } catch {
-        return $false
+        $ok = $false
+    } finally {
+        $ErrorActionPreference = $prev
     }
+    return $ok
 }
 
 function Prepare-Environment {
@@ -147,12 +160,20 @@ try {
     Write-Log "Root: $Root"
     Prepare-Environment
     Write-Log 'Verifying base dependencies...'
+    # torch prints a harmless warning to stderr on Windows; with
+    # $ErrorActionPreference = 'Stop' PS 5.1 would turn it into a terminating
+    # error. Judge by exit code only.
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'SilentlyContinue'
     try {
-        & $VenvPython -c "import torch, transformers, peft, trl, datasets" 2>$null
-        if ($LASTEXITCODE -ne 0) { Fail 'base dependency import check failed.' }
+        & $VenvPython -c "import torch, transformers, peft, trl, datasets" 2>$null | Out-Null
+        $importExit = $LASTEXITCODE
     } catch {
-        Fail 'base dependency import check failed.'
+        $importExit = 1
+    } finally {
+        $ErrorActionPreference = $prev
     }
+    if ($importExit -ne 0) { Fail 'base dependency import check failed.' }
 
     if ($ScriptArgs -contains '--version') {
         $version = & $VenvPython -c "import importlib.metadata; print(importlib.metadata.version('reforge'))"
