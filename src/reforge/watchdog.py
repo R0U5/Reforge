@@ -527,7 +527,9 @@ class Watchdog:
             self.emit("already_running", detail="lock held; exiting")
             return 0
         self.emit("started", batch_dir=str(self.batch_dir), pending_discovery=self._pending)
-        self.write_state("running")
+        # Record the ACTUAL stop-file path so `watchdog stop`/`status` target
+        # the same file this instance watches (matters when --stop_file was used).
+        self.write_state("running", stop_file=str(self.stop_file))
         if self._pending:
             self.discover_after = time.time()
 
@@ -677,12 +679,15 @@ def cmd_stop(batch_dir_arg: str | None) -> int:
     if not batch_dir:
         print("No watchdog state found. Pass --batch_dir to target a specific batch.")
         return 1
-    stop_path = batch_dir / STOP_NAME
     state = None
     try:
         state = json.loads((batch_dir / STATE_NAME).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         pass
+    # Honor the stop file the running watchdog actually watches; fall back to
+    # the default for state files written before the stop_file field existed.
+    stop_path = Path((state or {}).get("stop_file") or (batch_dir / STOP_NAME))
+    stop_path.parent.mkdir(parents=True, exist_ok=True)
     stop_path.write_text(now_iso(), encoding="utf-8")
     status = (state or {}).get("status", "unknown")
     child = (state or {}).get("child_pid")
@@ -708,7 +713,8 @@ def cmd_status(batch_dir_arg: str | None) -> int:
     print(f"Watchdog:   {state.get('status')} (pid {state.get('pid')}, state {age:.0f}s old)")
     print(f"Child:      pid {state.get('child_pid')} | step {state.get('step')} | {state.get('health', '')}")
     print(f"Failures:   {state.get('consecutive_failures', 0)} consecutive")
-    if (batch_dir / STOP_NAME).exists():
+    stop_path = Path(state.get("stop_file") or (batch_dir / STOP_NAME))
+    if stop_path.exists():
         print("Stop:       REQUESTED (graceful shutdown in progress)")
     return 0
 
